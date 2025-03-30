@@ -32,7 +32,7 @@ class MonitorCollection extends Collection
 
                 ConsoleOutput::error("Could not reach {$monitor->url} error: `{$exception->getMessage()}`");
 
-                $monitor->uptimeRequestFailed($exception->getMessage());
+                $monitor->uptimeRequestFailed($exception->getMessage(), $exception);
             },
         ]))->promise()->wait();
     }

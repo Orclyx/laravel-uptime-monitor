@@ -3,6 +3,7 @@
 namespace Spatie\UptimeMonitor\Models\Traits;
 
 use Carbon\Carbon;
+use GuzzleHttp\Exception\TransferException;
 use Psr\Http\Message\ResponseInterface;
 use Spatie\UptimeMonitor\Events\UptimeCheckFailed;
 use Spatie\UptimeMonitor\Events\UptimeCheckRecovered;
@@ -65,9 +66,9 @@ trait SupportsUptimeCheck
         $this->uptimeCheckSucceeded();
     }
 
-    public function uptimeRequestFailed(string $reason): void
+    public function uptimeRequestFailed(string $reason, ?TransferException $exception = null): void
     {
-        $this->uptimeCheckFailed($reason);
+        $this->uptimeCheckFailed($reason, $exception);
     }
 
     public function uptimeCheckSucceeded(): void
@@ -94,7 +95,7 @@ trait SupportsUptimeCheck
         event(new UptimeCheckSucceeded($this));
     }
 
-    public function uptimeCheckFailed(string $reason): void
+    public function uptimeCheckFailed(string $reason, ?TransferException $exception = null): void
     {
         $this->uptime_status = UptimeStatus::DOWN;
         $this->uptime_check_times_failed_in_a_row++;
@@ -110,7 +111,7 @@ trait SupportsUptimeCheck
 
             $downtimePeriod = new Period($updatedMonitor->uptime_status_last_change_date, $this->uptime_last_check_date);
 
-            event(new UptimeCheckFailed($this, $downtimePeriod));
+            event(new UptimeCheckFailed($this, $downtimePeriod, $exception));
         }
     }
 

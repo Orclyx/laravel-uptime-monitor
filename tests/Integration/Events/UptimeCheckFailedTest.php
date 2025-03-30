@@ -100,6 +100,20 @@ class UptimeCheckFailedTest extends TestCase
     }
 
     /** @test */
+    public function the_failing_event_can_contain_a_transfer_exception()
+    {
+        $this->server->down();
+
+        $this->app['config']->set('uptime-monitor.uptime_check.fire_monitor_failed_event_after_consecutive_failures', 1);
+
+        MonitorRepository::getForUptimeCheck()->checkUptime();
+
+        Event::assertDispatched(UptimeCheckFailed::class, function (UptimeCheckFailed $event) {
+            return $event->exception->getResponse()?->getStatusCode() === 503;
+        });
+    }
+
+    /** @test */
     public function the_uptime_checker_will_fail_without_configured_guzzle_options()
     {
         $this->server->up();
