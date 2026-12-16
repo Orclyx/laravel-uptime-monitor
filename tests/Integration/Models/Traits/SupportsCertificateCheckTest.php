@@ -162,4 +162,44 @@ class SupportsCertificateCheckTest extends TestCase
             return $event->monitor->id === $monitor->id;
         });
     }
+
+    #[Test]
+    public function it_checks_the_certificate_on_the_port_in_the_url()
+    {
+        // Arrange
+        // A server that accepts one connection and hangs up, reporting whether
+        // anything connected, so no certificate is needed to see the port used
+        $server = proc_open(
+            [PHP_BINARY, '-r', implode(' ', [
+                '$server = stream_socket_server("tcp://127.0.0.1:0");',
+                'echo parse_url("tcp://" . stream_socket_get_name($server, false), PHP_URL_PORT), PHP_EOL;',
+                '$connection = @stream_socket_accept($server, 10);',
+                'echo $connection === false ? "no connection" : "connected", PHP_EOL;',
+            ])],
+            [1 => ['pipe', 'w']],
+            $pipes
+        );
+        $this->assertIsResource($server, 'Could not start the test server process.');
+
+        $port = (int) fgets($pipes[1]);
+        $this->assertGreaterThan(0, $port, 'The test server process did not report the port it listens on.');
+
+        $monitor = Monitor::factory()->create([
+            'certificate_check_enabled' => true,
+            'certificate_status' => CertificateStatus::NOT_YET_CHECKED,
+            'url' => "https://127.0.0.1:{$port}",
+        ]);
+
+        // Act
+        $monitor->checkCertificate();
+
+        // Assert
+        $serverReport = trim((string) fgets($pipes[1]));
+        fclose($pipes[1]);
+        proc_close($server);
+
+        $this->assertSame('connected', $serverReport);
+        $this->assertSame(CertificateStatus::INVALID, $monitor->certificate_status);
+        Event::assertDispatched(CertificateCheckFailed::class);
+    }
 }

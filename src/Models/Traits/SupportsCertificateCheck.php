@@ -15,12 +15,25 @@ trait SupportsCertificateCheck
     public function checkCertificate(): void
     {
         try {
-            $certificate = SslCertificate::createForHostName($this->url->getHost());
+            $certificate = SslCertificate::createForHostName($this->certificateCheckHost());
 
             $this->setCertificate($certificate);
         } catch (Throwable $exception) {
             $this->setCertificateException($exception);
         }
+    }
+
+    /**
+     * The host to download the certificate from, including the url's port
+     * when it has one, so certificates served on a non-standard port are
+     * checked there instead of on port 443.
+     */
+    protected function certificateCheckHost(): string
+    {
+        $host = $this->url->getHost();
+        $port = $this->url->getPort();
+
+        return $port === null ? $host : "{$host}:{$port}";
     }
 
     public function setCertificate(SslCertificate $certificate): void
